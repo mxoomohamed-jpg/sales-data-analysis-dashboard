@@ -1,0 +1,311 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1">
+
+    <title>Sales Analytics Dashboard</title>
+
+    <script src="https://cdn.plot.ly/plotly-3.0.1.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f1f5f9;
+            margin: 0;
+            padding: 20px;
+            color: #1e293b;
+        }
+
+        h1 {
+            text-align: center;
+        }
+
+        .filters, .cards {
+            display: grid;
+            grid-template-columns:
+                repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        .filter, .card, .chart {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px #0001;
+        }
+
+        select {
+            width: 100%;
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid #cbd5e1;
+            margin-top: 10px;
+        }
+
+        .value {
+            font-size: 26px;
+            font-weight: bold;
+        }
+
+        .chart {
+            margin: 20px 0;
+        }
+    </style>
+</head>
+
+<body>
+
+<h1>Sales Analytics Dashboard</h1>
+
+<div class="filters">
+
+    <div class="filter">
+        <label>Select Month</label>
+        <select id="monthFilter">
+            <option value="All">All Months</option>
+        </select>
+    </div>
+
+    <div class="filter">
+        <label>Select Product</label>
+        <select id="productFilter">
+            <option value="All">All Products</option>
+        </select>
+    </div>
+
+</div>
+
+
+<div class="filters">
+    <button onclick="exportCSV()">Export CSV</button>
+    <button onclick="exportExcel()">Export Excel</button>
+</div>
+
+<div class="cards">
+
+    <div class="card">
+        <h3>Total Revenue</h3>
+        <div class="value" id="revenue">0</div>
+    </div>
+
+    <div class="card">
+        <h3>Total Profit</h3>
+        <div class="value" id="profit">0</div>
+    </div>
+
+    <div class="card">
+        <h3>Profit Margin</h3>
+        <div class="value" id="margin">0%</div>
+    </div>
+
+    <div class="card">
+        <h3>Total Orders</h3>
+        <div class="value" id="orders">0</div>
+    </div>
+
+</div>
+
+<div class="chart">
+    <div id="monthlyChart"></div>
+</div>
+
+<div class="chart">
+    <div id="productChart"></div>
+</div>
+
+<div class="chart">
+    <div id="categoryChart"></div>
+</div>
+
+<script>
+const allData = [{"Date": "2026-01-05 00:00:00", "Product": "Laptop", "Category": "Electronics", "Quantity": 2, "Unit_Price": 25000, "Cost_Price": 20000, "Revenue": 50000, "Profit": 10000, "Month": "2026-01"}, {"Date": "2026-01-10 00:00:00", "Product": "Mouse", "Category": "Accessories", "Quantity": 10, "Unit_Price": 300, "Cost_Price": 150, "Revenue": 3000, "Profit": 1500, "Month": "2026-01"}, {"Date": "2026-01-15 00:00:00", "Product": "Keyboard", "Category": "Accessories", "Quantity": 5, "Unit_Price": 800, "Cost_Price": 450, "Revenue": 4000, "Profit": 1750, "Month": "2026-01"}, {"Date": "2026-02-03 00:00:00", "Product": "Monitor", "Category": "Electronics", "Quantity": 3, "Unit_Price": 7000, "Cost_Price": 5500, "Revenue": 21000, "Profit": 4500, "Month": "2026-02"}, {"Date": "2026-02-12 00:00:00", "Product": "Laptop", "Category": "Electronics", "Quantity": 1, "Unit_Price": 25000, "Cost_Price": 20000, "Revenue": 25000, "Profit": 5000, "Month": "2026-02"}, {"Date": "2026-02-20 00:00:00", "Product": "Headphones", "Category": "Accessories", "Quantity": 8, "Unit_Price": 1200, "Cost_Price": 700, "Revenue": 9600, "Profit": 4000, "Month": "2026-02"}, {"Date": "2026-03-02 00:00:00", "Product": "Phone", "Category": "Electronics", "Quantity": 4, "Unit_Price": 15000, "Cost_Price": 12000, "Revenue": 60000, "Profit": 12000, "Month": "2026-03"}, {"Date": "2026-03-11 00:00:00", "Product": "Mouse", "Category": "Accessories", "Quantity": 15, "Unit_Price": 300, "Cost_Price": 150, "Revenue": 4500, "Profit": 2250, "Month": "2026-03"}, {"Date": "2026-03-18 00:00:00", "Product": "Keyboard", "Category": "Accessories", "Quantity": 7, "Unit_Price": 800, "Cost_Price": 450, "Revenue": 5600, "Profit": 2450, "Month": "2026-03"}, {"Date": "2026-04-04 00:00:00", "Product": "Monitor", "Category": "Electronics", "Quantity": 2, "Unit_Price": 7000, "Cost_Price": 5500, "Revenue": 14000, "Profit": 3000, "Month": "2026-04"}, {"Date": "2026-04-14 00:00:00", "Product": "Phone", "Category": "Electronics", "Quantity": 3, "Unit_Price": 15000, "Cost_Price": 12000, "Revenue": 45000, "Profit": 9000, "Month": "2026-04"}, {"Date": "2026-04-25 00:00:00", "Product": "Headphones", "Category": "Accessories", "Quantity": 12, "Unit_Price": 1200, "Cost_Price": 700, "Revenue": 14400, "Profit": 6000, "Month": "2026-04"}];
+
+const months = ["2026-01", "2026-02", "2026-03", "2026-04"];
+const products = ["Headphones", "Keyboard", "Laptop", "Monitor", "Mouse", "Phone"];
+
+const monthFilter = document.getElementById("monthFilter");
+const productFilter = document.getElementById("productFilter");
+
+months.forEach(month => {
+    monthFilter.add(new Option(month, month));
+});
+
+products.forEach(product => {
+    productFilter.add(new Option(product, product));
+});
+
+function updateDashboard() {
+
+    const selectedMonth = monthFilter.value;
+    const selectedProduct = productFilter.value;
+
+    const filtered = allData.filter(row => {
+        const monthMatch =
+            selectedMonth === "All" ||
+            row.Month === selectedMonth;
+
+        const productMatch =
+            selectedProduct === "All" ||
+            row.Product === selectedProduct;
+
+        return monthMatch && productMatch;
+    });
+
+    const revenue = filtered.reduce(
+        (sum, row) => sum + row.Revenue, 0
+    );
+
+    const profit = filtered.reduce(
+        (sum, row) => sum + row.Profit, 0
+    );
+
+    const margin = revenue > 0
+        ? (profit / revenue * 100)
+        : 0;
+
+    document.getElementById("revenue").textContent =
+        revenue.toLocaleString();
+
+    document.getElementById("profit").textContent =
+        profit.toLocaleString();
+
+    document.getElementById("margin").textContent =
+        margin.toFixed(2) + "%";
+
+    document.getElementById("orders").textContent =
+        filtered.length;
+
+    // Monthly chart
+    const monthly = {};
+
+    filtered.forEach(row => {
+        monthly[row.Month] =
+            (monthly[row.Month] || 0) + row.Revenue;
+    });
+
+    Plotly.react("monthlyChart", [{
+        x: Object.keys(monthly),
+        y: Object.values(monthly),
+        type: "bar",
+        text: Object.values(monthly).map(
+            value => value.toLocaleString()
+        ),
+        textposition: "auto"
+    }], {
+        title: "Monthly Revenue",
+        xaxis: {title: "Month"},
+        yaxis: {title: "Revenue"},
+        autosize: true
+    }, {responsive: true});
+
+    // Product chart
+    const productData = {};
+
+    filtered.forEach(row => {
+        productData[row.Product] =
+            (productData[row.Product] || 0) + row.Revenue;
+    });
+
+    Plotly.react("productChart", [{
+        x: Object.keys(productData),
+        y: Object.values(productData),
+        type: "bar",
+        textposition: "auto"
+    }], {
+        title: "Product Revenue",
+        xaxis: {title: "Product"},
+        yaxis: {title: "Revenue"},
+        autosize: true
+    }, {responsive: true});
+
+    // Category chart
+    const categoryData = {};
+
+    filtered.forEach(row => {
+        categoryData[row.Category] =
+            (categoryData[row.Category] || 0) + row.Revenue;
+    });
+
+    Plotly.react("categoryChart", [{
+        labels: Object.keys(categoryData),
+        values: Object.values(categoryData),
+        type: "pie",
+        hole: 0.4
+    }], {
+        title: "Revenue by Category",
+        autosize: true
+    }, {responsive: true});
+}
+
+
+function getFilteredData() {
+    const month = monthFilter.value;
+    const product = productFilter.value;
+
+    return allData.filter(row =>
+        (month === "All" || row.Month === month) &&
+        (product === "All" || row.Product === product)
+    );
+}
+
+function exportCSV() {
+    const data = getFilteredData();
+
+    const headers = Object.keys(data[0] || {});
+    if (headers.length === 0) {
+        alert("No data to export!");
+        return;
+    }
+
+    const rows = [
+        headers.join(","),
+        ...data.map(row =>
+            headers.map(key =>
+                JSON.stringify(row[key] ?? "")
+            ).join(",")
+        )
+    ];
+
+    const blob = new Blob(
+        ["﻿" + rows.join(String.fromCharCode(10))],
+        {type: "text/csv;charset=utf-8;"}
+    );
+
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "filtered_sales.csv";
+    link.click();
+    URL.revokeObjectURL(link.href);
+}
+
+function exportExcel() {
+    const data = getFilteredData();
+
+    if (data.length === 0) {
+        alert("No data to export!");
+        return;
+    }
+
+    const worksheet = XLSX.utils.json_to_sheet(data);
+    const workbook = XLSX.utils.book_new();
+
+    XLSX.utils.book_append_sheet(
+        workbook, worksheet, "Sales Data"
+    );
+
+    XLSX.writeFile(workbook, "filtered_sales.xlsx");
+}
+
+monthFilter.addEventListener("change", updateDashboard);
+productFilter.addEventListener("change", updateDashboard);
+
+updateDashboard();
+</script>
+
+</body>
+</html>
